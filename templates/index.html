@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AegisMesh | Emergency Relief Multi-Agent Coordinator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main operational workspace</a>
+
+  <header class="top-header" role="banner">
+    <div class="brand-group">
+      <div class="brand-badge" aria-hidden="true">AM</div>
+      <div>
+        <h1>AegisMesh Emergency Coordination</h1>
+        <p class="subtitle">Multi-Agent Supply Chain &amp; Disaster Route Mesh</p>
+      </div>
+    </div>
+
+    <nav class="header-actions" aria-label="Primary scenario controls">
+      <span id="scenario-pill" class="status-pill status-monitoring" role="status" aria-live="polite">
+        Status: Monitoring
+      </span>
+      <button
+        id="btn-simulate-disruption"
+        type="button"
+        class="btn btn-danger"
+        aria-label="Simulate Flood and Route Disruption at Rivergate Bridge"
+      >
+        Simulate Flood / Route Disruption
+      </button>
+      <button
+        id="btn-ai-briefing"
+        type="button"
+        class="btn btn-accent"
+        aria-label="Generate Coordinator AI Briefing using Gemini or offline fallback"
+      >
+        Generate AI Briefing
+      </button>
+      <button
+        id="btn-reset-sim"
+        type="button"
+        class="btn btn-secondary"
+        aria-label="Reset simulation to baseline state"
+      >
+        Reset Scenario
+      </button>
+    </nav>
+  </header>
+
+  <div
+    id="alert-banner"
+    class="alert-banner hidden"
+    role="alert"
+    aria-live="assertive"
+  ></div>
+
+  <main id="main-content" class="dashboard-layout" tabindex="-1">
+    <!-- Top KPI Strip -->
+    <section class="kpi-strip" aria-labelledby="kpi-heading">
+      <h2 id="kpi-heading" class="sr-only">Operational Metrics</h2>
+      <article class="kpi-card">
+        <span class="kpi-label">Active Hazards</span>
+        <strong id="kpi-hazards" class="kpi-value">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Blocked Corridors</span>
+        <strong id="kpi-corridors" class="kpi-value">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Active Dispatches</span>
+        <strong id="kpi-dispatches" class="kpi-value">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Auto Re-Routed</span>
+        <strong id="kpi-rerouted" class="kpi-value">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Standby Fleet</span>
+        <strong id="kpi-fleet" class="kpi-value">0/0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">AI &amp; Map Services</span>
+        <strong id="kpi-services" class="kpi-value kpi-small">OSM · Fallback</strong>
+      </article>
+    </section>
+
+    <!-- Primary Grid: Interactive Map + Order Form & Briefing -->
+    <div class="primary-grid">
+      <section class="panel map-panel" aria-labelledby="map-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="map-heading">Tactical Zone, Hazard &amp; Safe Route Map</h2>
+            <p class="panel-hint">
+              Select a zone node to inspect hazard telemetry or toggle between Tactical Grid and Live Street Map (OpenStreetMap).
+            </p>
+          </div>
+          <div class="map-controls" role="group" aria-label="Map view mode">
+            <button
+              id="btn-map-svg"
+              type="button"
+              class="btn btn-sm btn-active"
+              aria-pressed="true"
+            >
+              Tactical Grid
+            </button>
+            <button
+              id="btn-map-street"
+              type="button"
+              class="btn btn-sm"
+              aria-pressed="false"
+            >
+              Street Map (OSM)
+            </button>
+          </div>
+        </div>
+
+        <div class="map-legend" aria-label="Map legend">
+          <span class="legend-item"><span class="dot dot-supplier"></span>Supply Depot</span>
+          <span class="legend-item"><span class="dot dot-zone"></span>Relief Zone</span>
+          <span class="legend-item"><span class="dot dot-hazard"></span>Flood / Blocked</span>
+          <span class="legend-item"><span class="line-sample line-safe"></span>Active Safe Route</span>
+          <span class="legend-item"><span class="line-sample line-rerouted"></span>Re-Routed Bypass</span>
+        </div>
+
+        <div id="tactical-map-container" class="map-stage">
+          <svg
+            id="tactical-map-svg"
+            viewBox="0 0 740 430"
+            role="img"
+            aria-label="Interactive emergency relief zone and supply corridor map"
+          ></svg>
+          <div id="map-node-buttons" class="map-node-overlay" aria-label="Keyboard accessible zone buttons"></div>
+        </div>
+
+        <div id="street-map-container" class="map-stage hidden" aria-label="Live street map operational view">
+          <div id="street-map-canvas" class="google-map-canvas"></div>
+          <p id="street-map-fallback-msg" class="fallback-notice hidden">
+            Street map tiles could not be loaded (offline environment). Use the Tactical Grid view with identical live route coordinates.
+          </p>
+        </div>
+
+        <div id="selected-zone-card" class="zone-inspector" aria-live="polite">
+          Select a node on the map to inspect local weather, risk score, and corridor status.
+        </div>
+      </section>
+
+      <aside class="side-column" aria-label="Dispatch and Coordinator Briefing">
+        <section class="panel" aria-labelledby="briefing-heading">
+          <div class="panel-header">
+            <h2 id="briefing-heading">Coordinator Executive Briefing</h2>
+            <span id="briefing-provider-badge" class="badge badge-neutral">Standby</span>
+          </div>
+          <div id="briefing-output" class="briefing-box" aria-live="polite">
+            Click "Generate AI Briefing" to synthesize multi-agent telemetry via Google Gemini (or offline deterministic fallback).
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="order-form-heading">
+          <h2 id="order-form-heading">Create Relief Dispatch Order</h2>
+          <form id="order-form" class="order-form" novalidate>
+            <div class="form-row">
+              <label for="order-zone">Target Relief Zone</label>
+              <select id="order-zone" name="target_zone_id" required>
+                <option value="zone-south">South Pier Clinic &amp; Housing</option>
+                <option value="zone-east">Eastshore Shelter Sector</option>
+                <option value="zone-central">Central Civic Relief Hub</option>
+              </select>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label for="order-item">Essential Supply</label>
+                <select id="order-item" name="item_type" required>
+                  <option value="water">Potable Water (cases)</option>
+                  <option value="medical_kits">Medical Kits</option>
+                  <option value="food_packs">Emergency Food Packs</option>
+                  <option value="shelter_tents">Shelter Tents</option>
+                  <option value="generators">Portable Generators</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="order-qty">Quantity (1–500)</label>
+                <input
+                  id="order-qty"
+                  name="quantity"
+                  type="number"
+                  min="1"
+                  max="500"
+                  value="40"
+                  required
+                >
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label for="order-priority">Dispatch Priority</label>
+                <select id="order-priority" name="priority" required>
+                  <option value="critical">Critical (Life Safety)</option>
+                  <option value="high" selected>High (Urgent)</option>
+                  <option value="standard">Standard</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="order-requester">Requester / Post</label>
+                <input
+                  id="order-requester"
+                  name="requester_name"
+                  type="text"
+                  minlength="2"
+                  maxlength="60"
+                  placeholder="e.g. Eastshore Triage"
+                  required
+                >
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label for="order-notes">Operational Notes (optional)</label>
+              <input
+                id="order-notes"
+                name="notes"
+                type="text"
+                maxlength="240"
+                placeholder="e.g. Prioritize dialysis backup power"
+              >
+            </div>
+
+            <div id="form-feedback" class="form-feedback" role="status" aria-live="polite"></div>
+
+            <button type="submit" class="btn btn-primary btn-full">
+              Dispatch via Multi-Agent Mesh
+            </button>
+          </form>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Bottom Grid: Live Agent Feed, Active Orders, Fleet & Suppliers -->
+    <div class="secondary-grid">
+      <section class="panel" aria-labelledby="feed-heading">
+        <div class="panel-header">
+          <h2 id="feed-heading">Live Multi-Agent Decision Feed</h2>
+          <span class="badge badge-info">5 Active Agents</span>
+        </div>
+        <ul id="agent-feed-list" class="feed-list" aria-live="polite" aria-relevant="additions text"></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="orders-heading">
+        <div class="panel-header">
+          <h2 id="orders-heading">Relief Orders &amp; Priority Controls</h2>
+        </div>
+        <div id="orders-list" class="orders-list" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <div class="tertiary-grid">
+      <section class="panel" aria-labelledby="fleet-heading">
+        <h2 id="fleet-heading">Fleet &amp; Telemetry Status</h2>
+        <div id="fleet-list" class="compact-list"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="suppliers-heading">
+        <h2 id="suppliers-heading">Regional Supplier Reserves</h2>
+        <div id="suppliers-list" class="compact-list"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="hazards-heading">
+        <h2 id="hazards-heading">Active Weather &amp; Flood Alerts</h2>
+        <div id="hazards-list" class="compact-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <span>AegisMesh Multi-Agent Emergency Coordination Platform</span>
+    <span>5 Agents: Hazard Monitor · Fleet Telemetry · Supply Inventory · Route Optimization · Dispatch Coordinator</span>
+  </footer>
+
+  <script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
